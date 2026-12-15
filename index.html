@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NSCAN v1.0 — VAPT Report Viewer &amp; Exporter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+        }
+        @media print {
+            body { background: #ffffff !important; }
+            .no-print { display: none !important; }
+            .card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+            main { padding: 0 !important; max-width: 100% !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Top Navigation & Export Bar -->
+    <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-slate-900 text-white flex items-center justify-center font-mono font-bold text-sm">
+                    NS
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-sm text-slate-900 tracking-tight">NSCAN</span>
+                        <span class="text-[11px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">v1.0</span>
+                        <span class="text-xs text-slate-500 hidden sm:inline">VAPT Report Viewer &amp; Exporter</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 font-mono">
+                        By <strong class="text-slate-700">Aviral Tiwari</strong> ·
+                        <a href="https://github.com/Avira50" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline">github.com/Avira50</a>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Import JSON -->
+                <label class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    Import .JSON Report
+                    <input type="file" id="jsonInput" accept=".json" onchange="handleFile(event)" class="hidden">
+                </label>
+
+                <!-- Export Word (.doc) -->
+                <button id="exportWordBtn" disabled onclick="exportToWord()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                    </svg>
+                    Export Word (.DOC)
+                </button>
+
+                <!-- Export PDF -->
+                <button id="exportPdfBtn" disabled onclick="exportToPdf()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-semibold transition">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/>
+                    </svg>
+                    Export PDF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+
+        <!-- Empty State / Upload Dropzone -->
+        <div id="uploadState" class="card rounded-2xl p-10 sm:p-14 text-center max-w-2xl mx-auto mt-6">
+            <div class="w-14 h-14 rounded-2xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto mb-4 text-slate-700">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </div>
+            <h1 class="text-lg font-bold text-slate-900">Import NSCAN JSON Telemetry Report</h1>
+            <p class="text-xs text-slate-500 mt-1.5 max-w-md mx-auto leading-relaxed">
+                Select any <code class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono">_nscan.json</code> file generated by your NSCAN CLI tool to view the complete VAPT report and export it as Word or PDF.
+            </p>
+            <div class="mt-6">
+                <label class="cursor-pointer inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shadow-sm">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    Choose JSON File from Device
+                    <input type="file" accept=".json" onchange="handleFile(event)" class="hidden">
+                </label>
+            </div>
+        </div>
+
+        <!-- Full Detailed Report View (Hidden until JSON is imported) -->
+        <div id="reportContainer" class="hidden space-y-6">
+
+            <!-- 1. Report Title & Engagement Metadata Banner -->
+            <section class="card rounded-2xl p-6">
+                <div class="flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-slate-200 pb-5">
+                    <div>
+                        <span class="text-[11px] font-mono uppercase tracking-wider px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold">
+                            Authorized VAPT &amp; Attack Surface Report
+                        </span>
+                        <h1 id="repTargetTitle" class="text-2xl font-bold text-slate-900 font-mono mt-2.5">target.com</h1>
+                        <p class="text-xs text-slate-500 mt-1">Comprehensive Subdomain Enumeration, Web Service Probing, DNS Security Audit &amp; Nmap Port Triage</p>
+                    </div>
+                    <div class="text-xs font-mono text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1 shrink-0">
+                        <div><span class="text-slate-400">Tool:</span> <strong id="repTool">NSCAN v1.0</strong></div>
+                        <div><span class="text-slate-400">Author:</span> <strong id="repAuthor">Aviral Tiwari (@Avira50)</strong></div>
+                        <div><span class="text-slate-400">Generated:</span> <span id="repDate">-</span></div>
+                        <div><span class="text-slate-400">Session Dir:</span> <span id="repFolder">-</span></div>
+                    </div>
+                </div>
+
+                <!-- Executive Summary Metrics -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-5">
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="text-[11px] text-slate-500 font-medium">Active Subdomains</div>
+                        <div id="statActive" class="text-2xl font-bold font-mono text-slate-900 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="text-[11px] text-slate-500 font-medium">Web Reachable</div>
+                        <div id="statWeb" class="text-2xl font-bold font-mono text-blue-600 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="text-[11px] text-slate-500 font-medium">High-Risk Hosts</div>
+                        <div id="statHigh" class="text-2xl font-bold font-mono text-rose-600 mt-0.5">0</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="text-[11px] text-slate-500 font-medium">Unique Resolved IPs</div>
+                        <div id="statIps" class="text-2xl font-bold font-mono text-emerald-600 mt-0.5">0</div>
+                    </div>
+                </div>
+
+                <!-- Unique IP Pills -->
+                <div id="ipListRow" class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs font-mono">
+                    <span class="text-slate-500">Resolved IPs:</span>
+                </div>
+            </section>
+
+            <!-- 2. DNS Security & Perimeter Posture -->
+            <section class="card rounded-2xl p-6">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">1. DNS Security &amp; Perimeter Audit</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Analysis of email authentication records (SPF/DMARC), name servers, and subdomain takeover risks</p>
+                    </div>
+                    <span id="dnsBadgeCount" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-semibold">0 Findings</span>
+                </div>
+
+                <!-- DNS Infrastructure Records -->
+                <div id="dnsInfraGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4"></div>
+
+                <!-- Security Observations List -->
+                <div id="dnsFindingsList" class="space-y-2.5"></div>
+            </section>
+
+            <!-- 3. Detailed Active Subdomains & Attack Surface -->
+            <section class="card rounded-2xl p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">2. Active Subdomains &amp; Web Service Inventory</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Complete breakdown of verified hosts, IP/CNAME mappings, HTTP/HTTPS probes, and server banners</p>
+                    </div>
+                    <span id="subBadgeCount" class="text-xs font-mono px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 border border-slate-200 font-semibold">0 Hosts</span>
+                </div>
+
+                <div class="overflow-x-auto rounded-xl border border-slate-200">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-mono text-slate-600 uppercase">
+                                <th class="py-2.5 px-3.5 w-10">#</th>
+                                <th class="py-2.5 px-3.5">Subdomain</th>
+                                <th class="py-2.5 px-3.5">Risk</th>
+                                <th class="py-2.5 px-3.5">Resolved IP / CNAME</th>
+                                <th class="py-2.5 px-3.5">Web Probe</th>
+                                <th class="py-2.5 px-3.5">Server / Page Title</th>
+                                <th class="py-2.5 px-3.5">Discovery Source</th>
+                            </tr>
+                        </thead>
+                        <tbody id="subdomainsTableBody" class="divide-y divide-slate-100 text-xs font-mono"></tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- 4. Nmap Open Ports, Running Services & Triage -->
+            <section class="card rounded-2xl p-6">
+                <div class="mb-4">
+                    <h2 class="text-base font-bold text-slate-900">3. Nmap Open Ports, Running Services &amp; Security Triage</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Host-by-host port enumeration, service banner fingerprinting, and vulnerability observations</p>
+                </div>
+
+                <div id="nmapHostsContainer" class="space-y-4"></div>
+            </section>
+
+            <!-- 5. Standard Remediation Recommendations -->
+            <section class="card rounded-2xl p-6">
+                <h2 class="text-base font-bold text-slate-900 mb-3">4. Remediation &amp; Hardening Recommendations</h2>
+                <ul class="list-disc pl-5 space-y-2 text-xs text-slate-700 leading-relaxed">
+                    <li><strong>Enforce Strict Email Anti-Spoofing:</strong> Configure SPF records with strict <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">-all</code> enforcement and publish a <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">_dmarc</code> policy set to <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">p=quarantine</code> or <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">p=reject</code>.</li>
+                    <li><strong>Migrate Cleartext HTTP to HTTPS:</strong> Enforce TLS 1.2/1.3 across all public web endpoints and enable <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">Strict-Transport-Security (HSTS)</code>.</li>
+                    <li><strong>Patch Outdated Services &amp; Disable Risky HTTP Methods:</strong> Upgrade legacy web server builds (e.g., Apache &lt; 2.4.54 / legacy IIS) and disable the <code class="px-1 py-0.5 bg-slate-100 rounded font-mono">TRACE</code> HTTP method to prevent Cross-Site Tracing (XST).</li>
+                    <li><strong>Restrict Perimeter Exposure:</strong> Ensure administrative panels, staging subdomains, and database ports are isolated behind VPN or IP allowlists.</li>
+                </ul>
+            </section>
+
+        </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-mono shadow-lg"></div>
+
+    <script>
+        let reportData = null;
+
+        function toast(msg) {
+            const el = document.getElementById('toast');
+            el.innerText = msg;
+            el.classList.remove('hidden');
+            setTimeout(() => el.classList.add('hidden'), 2600);
+        }
+
+        function handleFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if (!parsed.target || !Array.isArray(parsed.subdomains)) {
+                        toast('Invalid NSCAN JSON structure.');
+                        return;
+                    }
+                    reportData = parsed;
+                    renderFullReport(parsed);
+                    toast(`Loaded report for ${parsed.target}`);
+                } catch (err) {
+                    toast('Error reading JSON file.');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function renderFullReport(data) {
+            document.getElementById('uploadState').classList.add('hidden');
+            document.getElementById('reportContainer').classList.remove('hidden');
+            document.getElementById('exportWordBtn').disabled = false;
+            document.getElementById('exportPdfBtn').disabled = false;
+
+            // Header & Metadata
+            document.getElementById('repTargetTitle').innerText = data.target;
+            document.getElementById('repTool').innerText = data.tool || 'NSCAN v1.0';
+            document.getElementById('repAuthor').innerText = `${data.author || 'Aviral Tiwari'} (@Avira50)`;
+            document.getElementById('repDate').innerText = data.generated_at || '-';
+            document.getElementById('repFolder').innerText = data.report_folder || '-';
+
+            // Metrics
+            const m = data.metrics || {};
+            document.getElementById('statActive').innerText = m.active_subdomains ?? data.subdomains.length;
+            document.getElementById('statWeb').innerText = m.web_reachable ?? 0;
+            document.getElementById('statHigh').innerText = m.high_risk ?? 0;
+            const ips = m.unique_ips || [];
+            document.getElementById('statIps').innerText = ips.length;
+
+            const ipRow = document.getElementById('ipListRow');
+            ipRow.innerHTML = `<span class="text-slate-500">Resolved IPs:</span>` + (
+                ips.length
+                    ? ips.map(ip => `<span class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200">${ip}</span>`).join('')
+                    : `<span class="text-slate-400">None</span>`
+            );
+
+            // DNS Records
+            const dnsRecs = data.dns_records || {};
+            const infraGrid = document.getElementById('dnsInfraGrid');
+            const recEntries = Object.entries(dnsRecs);
+            infraGrid.innerHTML = recEntries.length
+                ? recEntries.map(([k, v]) => `
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs">
+                        <div class="text-[10px] font-bold text-slate-400 uppercase">${k} RECORD</div>
+                        <div class="text-slate-800 mt-1 break-all">${Array.isArray(v) ? v.join(', ') : v}</div>
+                    </div>`).join('')
+                : `<div class="text-xs text-slate-400 font-mono">No public DNS infrastructure records captured.</div>`;
+
+            // DNS Findings
+            const findings = data.dns_findings || [];
+            document.getElementById('dnsBadgeCount').innerText = `${findings.length} Finding${findings.length === 1 ? '' : 's'}`;
+            const findingsEl = document.getElementById('dnsFindingsList');
+            findingsEl.innerHTML = findings.length
+                ? findings.map(f => {
+                    const cls = f.severity === 'HIGH' ? 'bg-rose-50 border-rose-200 text-rose-900'
+                        : f.severity === 'MEDIUM' ? 'bg-amber-50 border-amber-200 text-amber-900'
+                        : 'bg-blue-50 border-blue-200 text-blue-900';
+                    return `<div class="p-3.5 rounded-xl border ${cls} text-xs">
+                        <div class="font-bold font-mono">[${f.severity}] ${f.title}</div>
+                        <div class="mt-1 opacity-90">${f.detail}</div>
+                    </div>`;
+                }).join('')
+                : `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-mono">No SPF, DMARC, or CNAME takeover issues flagged.</div>`;
+
+            // Subdomains Table
+            const subs = data.subdomains || [];
+            document.getElementById('subBadgeCount').innerText = `${subs.length} Active Host${subs.length === 1 ? '' : 's'}`;
+            const tbody = document.getElementById('subdomainsTableBody');
+            tbody.innerHTML = subs.map((s, idx) => {
+                const badge = s.severity === 'HIGH' ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : s.severity === 'MEDIUM' ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200';
+                const bannerInfo = [s.server_header, s.page_title].filter(Boolean).join(' · ') || '-';
+                return `<tr class="hover:bg-slate-50">
+                    <td class="py-2.5 px-3.5 text-slate-400">${idx + 1}</td>
+                    <td class="py-2.5 px-3.5 font-bold text-slate-900">${s.subdomain}</td>
+                    <td class="py-2.5 px-3.5"><span class="px-2 py-0.5 rounded text-[10px] font-bold border ${badge}">${s.severity}</span></td>
+                    <td class="py-2.5 px-3.5 text-blue-600">${s.display_ip || '-'}</td>
+                    <td class="py-2.5 px-3.5 text-slate-700">${s.web_status || '-'}</td>
+                    <td class="py-2.5 px-3.5 text-slate-600">${bannerInfo}</td>
+                    <td class="py-2.5 px-3.5 text-slate-500">${s.sources || s.note || '-'}</td>
+                </tr>`;
+            }).join('');
+
+            // Nmap Triage
+            const nmapList = data.nmap_triage || [];
+            const nmapContainer = document.getElementById('nmapHostsContainer');
+            nmapContainer.innerHTML = nmapList.length
+                ? nmapList.map(item => {
+                    const ports = item.ports || [];
+                    const portTable = ports.length
+                        ? `<div class="overflow-x-auto rounded-lg border border-slate-200 mt-3">
+                            <table class="w-full text-left border-collapse text-xs font-mono">
+                                <thead><tr class="bg-white border-b border-slate-200 text-[10px] text-slate-500 uppercase">
+                                    <th class="py-2 px-3">Port / Proto</th>
+                                    <th class="py-2 px-3">State</th>
+                                    <th class="py-2 px-3">Running Service</th>
+                                    <th class="py-2 px-3">Version / Fingerprint</th>
+                                </tr></thead>
+                                <tbody class="divide-y divide-slate-100 bg-white">
+                                    ${ports.map(p => `<tr>
+                                        <td class="py-2 px-3 font-bold text-emerald-700">${p.port}</td>
+                                        <td class="py-2 px-3 text-slate-600">${p.state}</td>
+                                        <td class="py-2 px-3 font-bold text-slate-900">${p.service}</td>
+                                        <td class="py-2 px-3 text-slate-600">${p.version}</td>
+                                    </tr>`).join('')}
+                                </tbody>
+                            </table>
+                           </div>`
+                        : `<div class="text-xs font-mono text-slate-500 mt-2">No open ports detected in scanned range.</div>`;
+
+                    const notes = (item.assessments || []).map(a => `<div class="text-xs text-slate-700 mt-1.5">• ${a}</div>`).join('');
+
+                    return `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+                        <div class="font-mono text-xs font-bold text-slate-900">Target Host: <span class="text-blue-600">${item.host}</span></div>
+                        ${portTable}
+                        <div class="mt-3 pt-2.5 border-t border-slate-200">${notes}</div>
+                    </div>`;
+                }).join('')
+                : `<div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-500">Nmap port scan data was not included in this JSON report.</div>`;
+        }
+
+        // --- Export to PDF (Browser Print-to-PDF) ---
+        function exportToPdf() {
+            if (!reportData) return;
+            document.title = `${reportData.target}_NSCAN_VAPT_Report`;
+            window.print();
+        }
+
+        // --- Export to Word (.DOC) ---
+        function exportToWord() {
+            if (!reportData) return;
+            const d = reportData;
+            const m = d.metrics || {};
+
+            const dnsRows = (d.dns_findings || []).length
+                ? d.dns_findings.map(f => `<tr><td><strong>${f.severity}</strong></td><td>${f.title}</td><td>${f.detail}</td></tr>`).join('')
+                : `<tr><td colspan="3">No DNS security misconfigurations flagged.</td></tr>`;
+
+            const subRows = (d.subdomains || []).map((s, i) => {
+                const info = [s.server_header, s.page_title].filter(Boolean).join(' | ') || '-';
+                return `<tr><td>${i + 1}</td><td>${s.subdomain}</td><td>${s.severity}</td><td>${s.display_ip || '-'}</td><td>${s.web_status || '-'}</td><td>${info}</td></tr>`;
+            }).join('');
+
+            const nmapHtml = (d.nmap_triage || []).length
+                ? d.nmap_triage.map(item => {
+                    const pRows = (item.ports || []).length
+                        ? `<table><thead><tr><th>Port</th><th>State</th><th>Service</th><th>Version</th></tr></thead><tbody>` +
+                          item.ports.map(p => `<tr><td>${p.port}</td><td>${p.state}</td><td>${p.service}</td><td>${p.version}</td></tr>`).join('') +
+                          `</tbody></table>`
+                        : `<p>No open ports detected in scanned range.</p>`;
+                    const aList = `<ul>` + (item.assessments || []).map(a => `<li>${a}</li>`).join('') + `</ul>`;
+                    return `<h3>Host: ${item.host}</h3>${pRows}${aList}`;
+                }).join('')
+                : `<p>No Nmap scan data included.</p>`;
+
+            const wordHtml = `
+<html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+<head><meta charset="utf-8"><title>NSCAN VAPT Report - ${d.target}</title>
+<style>
+  body { font-family: Calibri, Arial, sans-serif; color: #1e293b; line-height: 1.5; font-size: 11pt; }
+  h1 { color: #0f172a; border-bottom: 2px solid #0f172a; padding-bottom: 6px; font-size: 18pt; }
+  h2 { color: #0f172a; margin-top: 18pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 4px; font-size: 13pt; }
+  h3 { color: #1d4ed8; margin-top: 12pt; font-size: 11.5pt; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8pt; margin-bottom: 12pt; font-size: 9.5pt; }
+  th, td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; }
+  th { background-color: #f1f5f9; font-weight: bold; }
+  .meta { background: #f8fafc; border: 1px solid #cbd5e1; padding: 10px; margin-bottom: 14pt; }
+</style>
+</head>
+<body>
+  <h1>NSCAN v1.0 — VAPT &amp; Attack Surface Assessment Report</h1>
+  <div class="meta">
+    <strong>Target Scope:</strong> ${d.target}<br>
+    <strong>Assessor / Tool Author:</strong> ${d.author || 'Aviral Tiwari'} (GitHub: https://github.com/Avira50)<br>
+    <strong>Generated Date:</strong> ${d.generated_at || new Date().toISOString().split('T')[0]}<br>
+    <strong>Executive Summary:</strong> ${m.active_subdomains ?? d.subdomains.length} Active Subdomains | ${m.web_reachable ?? 0} Web Reachable | ${m.high_risk ?? 0} High-Risk Hosts | ${(m.unique_ips || []).length} Unique IPs
+  </div>
+
+  <h2>1. DNS Security &amp; Perimeter Observations</h2>
+  <table>
+    <thead><tr><th>Severity</th><th>Observation</th><th>Details</th></tr></thead>
+    <tbody>${dnsRows}</tbody>
+  </table>
+
+  <h2>2. Active Subdomains &amp; Web Service Inventory</h2>
+  <table>
+    <thead><tr><th>#</th><th>Subdomain</th><th>Risk</th><th>IP / CNAME</th><th>Web Status</th><th>Server / Title</th></tr></thead>
+    <tbody>${subRows}</tbody>
+  </table>
+
+  <h2>3. Nmap Open Ports &amp; Service Intelligence</h2>
+  ${nmapHtml}
+
+  <h2>4. Standard Remediation Recommendations</h2>
+  <ul>
+    <li><strong>Enforce Email Authentication:</strong> Configure SPF with <code>-all</code> and DMARC with <code>p=quarantine</code> or <code>p=reject</code>.</li>
+    <li><strong>Enforce HTTPS / TLS:</strong> Migrate plain HTTP endpoints to HTTPS and configure HSTS headers.</li>
+    <li><strong>Patch Legacy Services:</strong> Upgrade outdated web servers and disable risky HTTP methods such as <code>TRACE</code>.</li>
+  </ul>
+</body>
+</html>`;
+
+            const blob = new Blob(['\ufeff', wordHtml], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `${d.target}_NSCAN_VAPT_Report.doc`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            toast('Word (.DOC) report downloaded!');
+        }
+    </script>
+</body>
+</html>
