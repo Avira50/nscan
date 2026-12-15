@@ -1,6 +1,5 @@
-# NSCAN v2.0 — Automated Network Recon & VAPT CLI Workbench
-
-**NSCAN** is an automated reconnaissance and Vulnerability Assessment & Penetration Testing (VAPT) CLI tool built in Python for Kali Linux and Debian-based security environments.
+# Nscan — Automated Network Recon & VAPT CLI Workbench
+**Nscan** is an automated reconnaissance and Vulnerability Assessment & Penetration Testing (VAPT) CLI tool built in Python for Kali Linux and Debian-based security environments.
 
 ---
 
@@ -8,7 +7,7 @@
 
 Hey! I'm **Aviral Tiwari**, a CS undergrad who spends way too much time in Purple Teaming which is offensive+defensive security.
 
-and Honestly brothers Running five separate recon tools only to spend another hour copy pasting messy terminal logs into a readable report is pure pain. So I locked in and built **NSCAN** to put the boring recon grind on autopilot with one clean command, leaving me more time to actually hunt real bugs and ship neat reports for authorized assessments. so, Go ahead guys clone this repo, test it out on your own setups, and let me know if anything acts weird or needs a glow up. 
+and Honestly brothers Running five separate recon tools only to spend another hour copy pasting messy terminal logs into a readable report is pure pain. So I locked in and built **Nscan** to put the boring recon grind on autopilot with one clean command, leaving me more time to actually hunt real bugs and ship neat reports for authorized assessments. so, Go ahead guys clone this repo, test it out on your own setups, and let me know if anything acts weird or needs a glow up. 
 
 ---
 
@@ -115,4 +114,4 @@ Open `index.html` in any browser and upload the generated `.json` file to review
 ---
 
 - **Author:** Aviral Tiwari
-- **GitHub:** [https://github.com/Avira50](https://github.com/Avira50)
+- **LinkedIN**[https://www.linkedin.com/in/aviral-tiwari108](https://www.linkedin.com/in/aviral-tiwari108/)
